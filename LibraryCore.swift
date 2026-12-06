@@ -7,9 +7,11 @@ struct AppPaths: Sendable {
     let wine: URL
     let support: URL
     var games: URL { bottle.appendingPathComponent("drive_c/Games") }
-    static let live = AppPaths(bottle: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/CrossOver/Bottles/AnkerGames"), wine: URL(fileURLWithPath:"/Applications/CrossOver Preview.app/Contents/SharedSupport/CrossOver/bin/wine"), support: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Manker"))
+    static var live:AppPaths{RuntimeEnvironment.resolve()}
+    var bottleName:String{bottle.lastPathComponent}
+
     func prepareSupport() throws {
-        guard support==Self.live.support,!support.exists else{return}
+        guard support.path==RuntimeEnvironment.support.path,!support.exists else{return}
         let legacy=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Anker Game Helper")
         if legacy.exists{try FileManager.default.copyItem(at:legacy,to:support)}
     }
@@ -186,7 +188,7 @@ extension URL {var exists:Bool{FileManager.default.fileExists(atPath:path)}}
 struct SavedGame: Codable, Sendable {
     var settings:GameSettings;var favorite=false;var lastPlayed:Date?;var launches=0;var selectedLocation:String?
 }
-struct LibraryData: Codable, Sendable {var version=2;var games:[String:SavedGame]=[:];var hidden:Set<String>=[];var preferredSelection:String?;var keepSteamReady=false;var silentSteam=true;var watchFolder:String?;var autoImport=false;var downloadSetupSeen=false;var lastArchiveScan:Date?;var importedArchives:[String:String]=[:];var failedArchives:[String:String]=[:]}
+struct LibraryData: Codable, Sendable {var version=2;var games:[String:SavedGame]=[:];var hidden:Set<String>=[];var preferredSelection:String?;var keepSteamReady=false;var silentSteam=true;var watchFolder:String?;var autoImport=false;var downloadSetupSeen=false;var microphoneSetupSeen=false;var lastArchiveScan:Date?;var importedArchives:[String:String]=[:];var failedArchives:[String:String]=[:]}
 struct ProcessEntry: Equatable,Sendable {let image:String;let pid:Int}
 struct CommandResult:Sendable{var status:Int32;var output:String}
 enum HelperError:LocalizedError {
@@ -217,8 +219,8 @@ final class NativeRunner:CommandRunning,@unchecked Sendable {
 struct WineService:Sendable {
     var paths:AppPaths;var runner:any CommandRunning=NativeRunner()
     func command(_ args:[String],log:URL?=nil)throws->CommandResult {
-        guard paths.wine.exists else{throw HelperError.message("CrossOver Preview is missing from Applications. Install or restore it, then try again.")}
-        let r=try runner.run(paths.wine,["--bottle","AnkerGames"]+args,log:log)
+        guard paths.wine.exists else{throw HelperError.message("CrossOver is unavailable. Open Connection setup to select or install it.")}
+        let r=try runner.run(paths.wine,["--bottle",paths.bottleName]+args,log:log)
         return r
     }
     static func parseTaskList(_ text:String)->[ProcessEntry] {
@@ -235,10 +237,17 @@ struct WineService:Sendable {
         guard !p.isEmpty else{throw HelperError.message("CrossOver returned an unreadable process list. Launch was stopped to avoid opening duplicates.")}
         return p
     }
+    func showSteam()throws->String {
+        _ = try ensureSteam({_ in},silently:false)
+        guard let exe=RuntimeEnvironment.steamEXE(in:paths.bottle) else{throw HelperError.message("Install Steam from Connection setup first.")}
+        let result=try command(["--no-wait","--cx-app",paths.windows(exe),"--","steam://open/main"])
+        guard result.status==0 else{throw HelperError.message("Steam’s window couldn’t be opened. Check Steam in CrossOver.")}
+        return "Asked Steam to show its window. Check sign-in or updates there."
+    }
     func ensureSteam(_ status:@Sendable (String)->Void,silently:Bool=true)throws->Bool {
         if try processes().contains(where:{$0.image=="steam.exe"}){status("Steam is already running");return false}
-        let exe=paths.bottle.appendingPathComponent("drive_c/Program Files (x86)/Steam/steam.exe")
-        guard exe.exists else{throw HelperError.message("Steam isn’t installed in the Manker game bottle. Install Steam into this bottle, or turn off Start Steam for this game.")}
+        let exe=RuntimeEnvironment.steamEXE(in:paths.bottle)
+        guard let exe else{throw HelperError.message("Steam isn’t installed in the Manker game bottle. Install Steam into this bottle, or turn off Start Steam for this game.")}
         status("Starting Steam")
         let r=try command(["--no-wait","--cx-app",paths.windows(exe),"--"]+(silently ? ["-silent"]:[]))
         guard r.status==0 else{throw HelperError.message("Steam could not start. Open it in CrossOver, sign in, then retry.")}
@@ -331,6 +340,6 @@ extension GameSettings {
 }
 
 extension LibraryData {
-    enum CodingKeys:String,CodingKey {case version,games,hidden,preferredSelection,keepSteamReady,silentSteam,watchFolder,autoImport,downloadSetupSeen,lastArchiveScan,importedArchives,failedArchives}
-    init(from decoder:Decoder)throws{let c=try decoder.container(keyedBy:CodingKeys.self);self.init();version=(try? c.decode(Int.self,forKey:.version)) ?? 2;games=(try? c.decode([String:SavedGame].self,forKey:.games)) ?? [:];hidden=(try? c.decode(Set<String>.self,forKey:.hidden)) ?? [];preferredSelection=try? c.decode(String.self,forKey:.preferredSelection);keepSteamReady=(try? c.decode(Bool.self,forKey:.keepSteamReady)) ?? false;silentSteam=(try? c.decode(Bool.self,forKey:.silentSteam)) ?? true;watchFolder=try? c.decode(String.self,forKey:.watchFolder);autoImport=(try? c.decode(Bool.self,forKey:.autoImport)) ?? false;downloadSetupSeen=(try? c.decode(Bool.self,forKey:.downloadSetupSeen)) ?? false;lastArchiveScan=try? c.decode(Date.self,forKey:.lastArchiveScan);importedArchives=(try? c.decode([String:String].self,forKey:.importedArchives)) ?? [:];failedArchives=(try? c.decode([String:String].self,forKey:.failedArchives)) ?? [:]}
+    enum CodingKeys:String,CodingKey {case version,games,hidden,preferredSelection,keepSteamReady,silentSteam,watchFolder,autoImport,downloadSetupSeen,microphoneSetupSeen,lastArchiveScan,importedArchives,failedArchives}
+    init(from decoder:Decoder)throws{let c=try decoder.container(keyedBy:CodingKeys.self);self.init();version=(try? c.decode(Int.self,forKey:.version)) ?? 2;games=(try? c.decode([String:SavedGame].self,forKey:.games)) ?? [:];hidden=(try? c.decode(Set<String>.self,forKey:.hidden)) ?? [];preferredSelection=try? c.decode(String.self,forKey:.preferredSelection);keepSteamReady=(try? c.decode(Bool.self,forKey:.keepSteamReady)) ?? false;silentSteam=(try? c.decode(Bool.self,forKey:.silentSteam)) ?? true;watchFolder=try? c.decode(String.self,forKey:.watchFolder);autoImport=(try? c.decode(Bool.self,forKey:.autoImport)) ?? false;downloadSetupSeen=(try? c.decode(Bool.self,forKey:.downloadSetupSeen)) ?? false;microphoneSetupSeen=(try? c.decode(Bool.self,forKey:.microphoneSetupSeen)) ?? false;lastArchiveScan=try? c.decode(Date.self,forKey:.lastArchiveScan);importedArchives=(try? c.decode([String:String].self,forKey:.importedArchives)) ?? [:];failedArchives=(try? c.decode([String:String].self,forKey:.failedArchives)) ?? [:]}
 }

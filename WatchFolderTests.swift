@@ -6,7 +6,7 @@ import Foundation
         let fm=FileManager.default,root=URL(fileURLWithPath:"/private/tmp/anker-watch-"+UUID().uuidString)
         try fm.createDirectory(at:root,withIntermediateDirectories:true);defer{try? fm.removeItem(at:root)}
         let paths=AppPaths(bottle:root.appendingPathComponent("bottle"),wine:URL(fileURLWithPath:"/usr/bin/true"),support:root.appendingPathComponent("support"))
-        try fm.createDirectory(at:paths.games,withIntermediateDirectories:true)
+        try fm.createDirectory(at:paths.games,withIntermediateDirectories:true);try Data("\"WineArch\" = \"win64\"".utf8).write(to:paths.bottle.appendingPathComponent("cxbottle.conf"))
         let downloads=root.appendingPathComponent("downloads");try fm.createDirectory(at:downloads,withIntermediateDirectories:true)
         for n in 1...2 {
             let source=root.appendingPathComponent("Game \(n)");try fm.createDirectory(at:source,withIntermediateDirectories:true)
