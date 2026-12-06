@@ -1,0 +1,13 @@
+name: Build and checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run fixture checks
+        run: ./test.sh
+      - name: Build Manker
+        run: ./build.sh "$RUNNER_TEMP/Manker.app"

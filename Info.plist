@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Manker</string>
+	<key>CFBundleExecutable</key>
+	<string>Manker</string>
+	<key>CFBundleIconFile</key>
+	<string>Manker</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.ankergames.helper</string>
+	<key>CFBundleName</key>
+	<string>Manker</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.2</string>
+	<key>CFBundleVersion</key>
+	<string>22</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Games launched from your library use the microphone for voice chat and voice controls, only with your permission.</string>
+</dict>
+</plist>
